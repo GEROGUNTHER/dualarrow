@@ -1,4 +1,4 @@
-﻿DualArrow 0.4 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
+﻿DualArrow 0.5 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
 =====================================================================================
 Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su color.
 
@@ -33,6 +33,8 @@ USARLO
    - cambiar su "Velocidad" (de 0.2x a 3.0x) con − y +,
    - cambiar su "Tamaño" de flecha (de 50% a 300%) con − y +.
    Todo queda guardado para ese mouse, aunque cierres la app o apagues la PC.
+   Si activás "Velocidad general", todos usan la misma velocidad (con − y + en CONTROLES)
+   y la velocidad de cada usuario queda en pausa hasta que la desactives.
 5. El clic es por turnos: si uno está arrastrando algo, el otro espera...
    salvo que actives el Modo Simultáneo (abajo).
 6. Teclado doble (si tienen 2 teclados, por ejemplo el de la notebook y uno USB):
@@ -42,6 +44,9 @@ USARLO
    d. Cada uno hace clic en la ventana donde quiere escribir.
    Si se emparejó mal: "Volver a asignar mouse y teclados" y repetí.
 7. "PAUSAR" vuelve a un solo cursor normal sin cerrar la app.
+8. "Pausa automática en juegos": si la activás, DualArrow se pausa solo cuando abrís
+   un juego (o un video) en pantalla completa, y se vuelve a activar al salir.
+   Mientras tanto el panel muestra "PAUSA: JUEGO".
 
 
 MODO SIMULTÁNEO (EXPERIMENTAL)
@@ -60,6 +65,19 @@ SEGURIDAD (para que nunca te quedes sin mouse)
   desde el Administrador de tareas): menú Inicio > DualArrow > "DualArrow - restaurar flecha del mouse".
   También vuelve sola al abrir DualArrow de nuevo o al reiniciar sesión.
 - Ctrl + Alt + Supr de Windows siempre funciona.
+- Si Windows le quita a DualArrow el control del mouse (puede pasar con la PC muy ocupada),
+  la app lo detecta y lo recupera sola en menos de un segundo.
+- Si la app se traba, se reinicia sola y te avisa.
+
+
+NOVEDADES DE LA 0.5
+- Arreglado: a veces el cursor quedaba "suelto" e invisible (los dos mouse movían
+  la misma flecha oculta y los clics no andaban). Ahora se recupera solo.
+- Arreglado: después de hibernar, suspender o bloquear la PC, el cursor quedaba invisible.
+  Ahora DualArrow se recupera solo y cada mouse sigue siendo del mismo usuario.
+- Nueva tilde "Pausa automática en juegos" (pantalla completa).
+- Nueva tilde "Velocidad general": una sola velocidad para todos los cursores.
+- Si la app se traba, se reinicia sola.
 
 
 NOVEDADES DE LA 0.4
@@ -72,7 +90,7 @@ NOVEDADES DE LA 0.4
 - Actualizaciones automáticas desde GitHub.
 
 
-LIMITACIONES DE ESTA VERSIÓN (0.4)
+LIMITACIONES DE ESTA VERSIÓN (0.5)
 - Juegos tipo shooter u otros que leen el mouse directo: todos los mouse mueven la misma
   cámara. DualArrow sirve para lo que se maneja con el cursor de Windows.
 - Con "Colores fijos", todas las flechas tienen forma de flecha (no cambian a la "I" de texto

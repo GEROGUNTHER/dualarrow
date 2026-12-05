@@ -361,6 +361,25 @@ namespace DualArrow
             Invalidate();
         }
 
+        // Con "Velocidad general" activada, la velocidad de cada usuario queda fija en la general.
+        public void SetPlayer(PlayerInfo p, string hint, bool generalSpeed, double general)
+        {
+            SetPlayer(p, hint);
+            speedMinus.Enabled = !generalSpeed;
+            speedPlus.Enabled = !generalSpeed;
+            if (generalSpeed)
+            {
+                speedValue.Text = general.ToString("0.0") + "x";
+                speedValue.ForeColor = Theme.TextMuted;
+                speedCaption.Text = "General";
+            }
+            else
+            {
+                speedValue.ForeColor = Theme.TextMain;
+                speedCaption.Text = "Velocidad";
+            }
+        }
+
         public void SetPlayer(PlayerInfo p, string hint)
         {
             Player = p;

@@ -16,6 +16,10 @@ namespace DualArrow
         public static int PhysicalKeyEvents;
         public static Action EmergencyExit;      // Ctrl + Alt + Esc
         public static bool Installed;
+        public static int Reinstalls;            // cuántas veces hubo que volver a instalarlos
+
+        // Mensaje interno para pedirle al hilo de los hooks que los vuelva a instalar.
+        private const uint WM_REHOOK = 0x8001;
 
         private const int VK_ESCAPE = 0x1B;
         private const int VK_LCONTROL = 0xA2;
@@ -57,6 +61,13 @@ namespace DualArrow
             thread = null;
         }
 
+        // Windows quita en silencio un hook si alguna vez tarda en responder (por ejemplo, con la PC
+        // muy ocupada). Si pasa, el cursor queda "suelto". Con esto se vuelve a instalar al instante.
+        public static void Reinstall()
+        {
+            if (threadId != 0) Native.PostThreadMessage(threadId, WM_REHOOK, IntPtr.Zero, IntPtr.Zero);
+        }
+
         // Teclas multimedia (volumen, play, etc.) se dejan pasar siempre.
         public static bool IsPassThroughKey(int vk)
         {
@@ -68,14 +79,17 @@ namespace DualArrow
             threadId = Native.GetCurrentThreadId();
             Native.MSG msg;
             Native.PeekMessage(out msg, IntPtr.Zero, 0, 0, 0); // crea la cola de mensajes
-            IntPtr hMod = Native.GetModuleHandle(null);
-            mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, mouseProc, hMod, 0);
-            keyboardHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, keyboardProc, hMod, 0);
-            Installed = mouseHook != IntPtr.Zero && keyboardHook != IntPtr.Zero;
+            InstallHooks();
             started.Set();
 
             while (Native.GetMessage(out msg, IntPtr.Zero, 0, 0) > 0)
             {
+                if (msg.hwnd == IntPtr.Zero && msg.message == WM_REHOOK)
+                {
+                    InstallHooks();
+                    Interlocked.Increment(ref Reinstalls);
+                    continue;
+                }
                 Native.TranslateMessage(ref msg);
                 Native.DispatchMessage(ref msg);
             }
@@ -85,6 +99,16 @@ namespace DualArrow
             mouseHook = IntPtr.Zero;
             keyboardHook = IntPtr.Zero;
             Installed = false;
+        }
+
+        private static void InstallHooks()
+        {
+            if (mouseHook != IntPtr.Zero) Native.UnhookWindowsHookEx(mouseHook);
+            if (keyboardHook != IntPtr.Zero) Native.UnhookWindowsHookEx(keyboardHook);
+            IntPtr hMod = Native.GetModuleHandle(null);
+            mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, mouseProc, hMod, 0);
+            keyboardHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, keyboardProc, hMod, 0);
+            Installed = mouseHook != IntPtr.Zero && keyboardHook != IntPtr.Zero;
         }
 
         private static IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)

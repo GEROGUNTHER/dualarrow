@@ -3,6 +3,7 @@
 // así minimizar, cerrar o mover esta ventana nunca congela los cursores.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -39,6 +40,16 @@ namespace DualArrow
         private ToggleRow colorsToggle;
         private ToggleRow accelToggle;
         private ToggleRow simultaneousToggle;
+        private ToggleRow gamesToggle;
+        private ToggleRow generalSpeedToggle;
+        private Button generalMinus;
+        private Button generalPlus;
+        private Label generalValue;
+        private double generalSpeed = 1.0;
+        private System.Windows.Forms.Timer healthTimer;
+        private bool hungHandled;
+        private int healthLastSeen;
+        public static bool RestartedAfterHang;   // la app se reinició sola porque se había trabado
         private readonly List<UserRow> rows = new List<UserRow>();
 
         public MainForm()
@@ -195,6 +206,17 @@ namespace DualArrow
             leftCard.Content.Controls.Add(keyboardToggle);
             leftCard.Content.Controls.Add(colorsToggle);
             leftCard.Content.Controls.Add(accelToggle);
+
+            generalSpeedToggle = new ToggleRow("Velocidad general",
+                "Una sola velocidad para todos los cursores", false, s, innerW);
+            generalSpeedToggle.CheckedChanged += delegate
+            {
+                if (updating) return;
+                bool on = generalSpeedToggle.Checked;
+                OnInput(delegate { host.Engine.SetUseGeneralSpeed(on); });
+            };
+            leftCard.Content.Controls.Add(generalSpeedToggle);
+            leftCard.Content.Controls.Add(BuildGeneralSpeedRow(innerW));
             leftCard.Content.Controls.Add(simultaneousToggle);
 
             Label simultaneousHelp = new Label();
@@ -206,6 +228,16 @@ namespace DualArrow
             simultaneousHelp.Text = "Funciona con muchos programas (Paint, Bloc de notas, Excel...). " +
                                     "Algunos, como los navegadores, pueden ignorarlo.";
             leftCard.Content.Controls.Add(simultaneousHelp);
+
+            gamesToggle = new ToggleRow("Pausa automática en juegos",
+                "Se pausa sola con un juego o video en pantalla completa", false, s, innerW);
+            gamesToggle.CheckedChanged += delegate
+            {
+                if (updating) return;
+                bool on = gamesToggle.Checked;
+                OnInput(delegate { host.Engine.AutoPauseGames = on; });
+            };
+            leftCard.Content.Controls.Add(gamesToggle);
 
             Button devicesButton = MakeButton("Ver dispositivos detectados", Theme.Cyan);
             devicesButton.Margin = new Padding(0, Px(6), 0, 0);
@@ -298,6 +330,7 @@ namespace DualArrow
                 bool ok = rawInputOk;
                 OnInput(delegate
                 {
+                    host.Engine.ClearAutoPause();
                     if (host.Engine.Enabled) host.Engine.Disable();
                     else if (ok) host.Engine.Enable();
                 });
@@ -306,12 +339,71 @@ namespace DualArrow
 
             statusLabel = new Label();
             statusLabel.AutoSize = false;
-            statusLabel.Size = new Size(Px(120), Px(38));
+            statusLabel.Size = new Size(Px(180), Px(38));
             statusLabel.TextAlign = ContentAlignment.MiddleRight;
             statusLabel.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
-            statusLabel.Location = new Point(W - Px(120) - Px(130), Px(10));
+            statusLabel.Location = new Point(W - Px(120) - Px(190), Px(10));
             header.Controls.Add(statusLabel);
             return header;
+        }
+
+        // − 1.0x +  para la velocidad general
+        private Control BuildGeneralSpeedRow(int width)
+        {
+            FlowLayoutPanel row = new FlowLayoutPanel();
+            row.FlowDirection = FlowDirection.LeftToRight;
+            row.WrapContents = false;
+            row.AutoSize = true;
+            row.BackColor = Theme.Card;
+            row.Margin = new Padding(Px(68), 0, 0, Px(8));
+
+            Label caption = new Label();
+            caption.AutoSize = true;
+            caption.Text = "Para todos:";
+            caption.ForeColor = Theme.TextMuted;
+            caption.Font = new Font("Segoe UI", 9f);
+            caption.Margin = new Padding(0, Px(5), Px(8), 0);
+            row.Controls.Add(caption);
+
+            generalMinus = StepButton("−");
+            generalMinus.Click += delegate { ChangeGeneralSpeed(-0.1); };
+            row.Controls.Add(generalMinus);
+
+            generalValue = new Label();
+            generalValue.AutoSize = false;
+            generalValue.Size = new Size(Px(48), Px(26));
+            generalValue.TextAlign = ContentAlignment.MiddleCenter;
+            generalValue.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            generalValue.Margin = new Padding(0);
+            generalValue.Text = "1.0x";
+            row.Controls.Add(generalValue);
+
+            generalPlus = StepButton("+");
+            generalPlus.Click += delegate { ChangeGeneralSpeed(+0.1); };
+            row.Controls.Add(generalPlus);
+            return row;
+        }
+
+        private Button StepButton(string text)
+        {
+            Button b = new Button();
+            b.Text = text;
+            b.Size = new Size(Px(28), Px(26));
+            b.FlatStyle = FlatStyle.Flat;
+            b.BackColor = Theme.Card;
+            b.ForeColor = Theme.TextMain;
+            b.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            b.FlatAppearance.BorderColor = Color.FromArgb(59, 69, 102);
+            b.FlatAppearance.MouseOverBackColor = Theme.CardHover;
+            b.Margin = new Padding(0);
+            b.Cursor = Cursors.Hand;
+            return b;
+        }
+
+        private void ChangeGeneralSpeed(double delta)
+        {
+            double value = Math.Round(Math.Max(0.2, Math.Min(3.0, generalSpeed + delta)), 1);
+            OnInput(delegate { host.Engine.SetGeneralSpeed(value); });
         }
 
         private Label SectionTitle(string text)
@@ -423,7 +515,22 @@ namespace DualArrow
             {
                 host.Invoke(new MethodInvoker(host.Engine.Enable));
             }
-            RefreshUi();
+            RequestRefresh();
+
+            // Vigila que el hilo de los mouse siga vivo; si se traba, se reinicia solo.
+            healthTimer = new System.Windows.Forms.Timer();
+            healthTimer.Interval = 1000;
+            healthTimer.Tick += delegate { CheckHealth(); };
+            healthTimer.Start();
+
+            if (RestartedAfterHang)
+            {
+                BeginInvoke(new MethodInvoker(delegate
+                {
+                    MessageBox.Show(this, "DualArrow dejó de responder un momento y se reinició solo.\n" +
+                        "Ya podés seguir usándolo normalmente.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }));
+            }
 
             // ¿Hay una versión nueva en GitHub?
             Updater.CheckAsync(delegate(UpdateInfo info)
@@ -439,6 +546,7 @@ namespace DualArrow
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             closing = true;
+            if (healthTimer != null) healthTimer.Stop();
             Hooks.BlockMouse = false;
             Hooks.BlockKeyboard = false;
             if (host != null) host.StopThread();
@@ -447,32 +555,54 @@ namespace DualArrow
             base.OnFormClosing(e);
         }
 
+        // Pide el estado al hilo de los mouse SIN esperar: el panel nunca queda bloqueado.
         private void RequestRefresh()
         {
-            if (closing || !IsHandleCreated) return;
+            if (closing || host == null) return;
+            OnInput(delegate
+            {
+                Snapshot snap = host.Engine.TakeSnapshot();
+                if (closing || !IsHandleCreated) return;
+                try
+                {
+                    BeginInvoke(new MethodInvoker(delegate { ApplySnapshot(snap); }));
+                }
+                catch { }
+            });
+        }
+
+        private void CheckHealth()
+        {
+            if (closing || hungHandled || host == null) return;
+            int last = host.Engine.LastTickTime;
+            int silence = Environment.TickCount - last;
+            // Dos controles seguidos sin "latido" (así, al volver de hibernar, no se confunde con una traba).
+            if (silence < 4000 || last != healthLastSeen)
+            {
+                healthLastSeen = last;
+                return;
+            }
+            // El hilo de los mouse no responde: soltamos todo, devolvemos la flecha de Windows y reiniciamos.
+            hungHandled = true;
+            Hooks.BlockMouse = false;
+            Hooks.BlockKeyboard = false;
+            SystemCursor.Restore();
+            closing = true;
             try
             {
-                BeginInvoke(new MethodInvoker(RefreshUi));
+                Process.Start(Application.ExecutablePath, "/reinicio");
             }
             catch { }
+            Environment.Exit(0);
         }
 
         // ------------------------------------------------------------------
         // Actualizar el panel con el estado actual
         // ------------------------------------------------------------------
 
-        private void RefreshUi()
+        private void ApplySnapshot(Snapshot snap)
         {
-            if (closing || IsDisposed || host == null) return;
-            Snapshot snap;
-            try
-            {
-                snap = (Snapshot)host.Invoke(new Func<Snapshot>(host.Engine.TakeSnapshot));
-            }
-            catch
-            {
-                return;
-            }
+            if (closing || IsDisposed) return;
             lastSnapshot = snap;
 
             updating = true;
@@ -481,6 +611,12 @@ namespace DualArrow
                 statusLabel.Text = "● ACTIVO";
                 statusLabel.ForeColor = Lime;
                 toggleButton.Text = "PAUSAR";
+            }
+            else if (snap.AutoPaused)
+            {
+                statusLabel.Text = "● PAUSA: JUEGO";
+                statusLabel.ForeColor = Amber;
+                toggleButton.Text = "ACTIVAR";
             }
             else
             {
@@ -491,6 +627,13 @@ namespace DualArrow
             toggleButton.Enabled = rawInputOk && Hooks.Installed;
             keyboardToggle.Checked = snap.KeyboardMode;
             simultaneousToggle.Checked = snap.Simultaneous;
+            gamesToggle.Checked = snap.AutoPauseGames;
+            generalSpeedToggle.Checked = snap.UseGeneralSpeed;
+            generalSpeed = snap.GeneralSpeed;
+            generalValue.Text = snap.GeneralSpeed.ToString("0.0") + "x";
+            generalValue.ForeColor = snap.UseGeneralSpeed ? Theme.TextMain : Theme.TextMuted;
+            generalMinus.Enabled = snap.UseGeneralSpeed;
+            generalPlus.Enabled = snap.UseGeneralSpeed;
             updating = false;
 
             UpdateDevicesBanner(snap);
@@ -498,7 +641,7 @@ namespace DualArrow
             string hint = snap.KeyboardMode ? "Mové tu mouse y tocá una tecla de tu teclado" : "";
             for (int i = 0; i < rows.Count; i++)
             {
-                if (i < snap.Players.Count) rows[i].SetPlayer(snap.Players[i], hint);
+                if (i < snap.Players.Count) rows[i].SetPlayer(snap.Players[i], hint, snap.UseGeneralSpeed, snap.GeneralSpeed);
                 else rows[i].SetFree(i + 1);
             }
             FitToScreen();

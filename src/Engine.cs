@@ -20,6 +20,10 @@ namespace DualArrow
         public double Y;
         public readonly List<IntPtr> Mice = new List<IntPtr>();
         public readonly List<IntPtr> Keyboards = new List<IntPtr>();
+        // Ruta de cada aparato: después de hibernar, Windows les cambia el "número" (handle)
+        // pero la ruta sigue igual, así reconocemos que es el mismo mouse o teclado.
+        public readonly List<string> MousePaths = new List<string>();
+        public readonly List<string> KeyboardPaths = new List<string>();
         public int ButtonsHeld;                 // botones que este usuario tiene apretados en Windows
         public readonly HashSet<int> KeysHeld = new HashSet<int>();
         public IntPtr TargetWindow;             // ultima ventana donde hizo clic (para el teclado)
@@ -56,6 +60,10 @@ namespace DualArrow
         public int IntegratedPointers; // touchpad de la notebook
         public int Keyboards;
         public bool Simultaneous;
+        public bool AutoPauseGames;
+        public bool AutoPaused;
+        public bool UseGeneralSpeed;
+        public double GeneralSpeed;
         public List<string> DeviceReport = new List<string>();
         public List<string> Lines = new List<string>();
         public readonly List<PlayerInfo> Players = new List<PlayerInfo>();
@@ -111,6 +119,15 @@ namespace DualArrow
         private int rawKeyEvents;
         private int lastWatchdog;
         private int lastTopmost;
+        private int lastFullscreenCheck;
+        private bool autoPaused;          // pausado solo por un juego en pantalla completa
+        private int hookRepairs;          // reparaciones del control del mouse en el último minuto
+        private int hookRepairWindow;
+
+        public volatile int LastTickTime = Environment.TickCount; // "latido": el panel lo vigila
+        public bool AutoPauseGames;       // Pausa automática en juegos (pantalla completa)
+        public bool UseGeneralSpeed;      // una sola velocidad para todos los cursores
+        public double GeneralSpeed = 1.0;
         private int externalMice;
         private int integratedPointers;
         private int keyboardCount;
@@ -283,8 +300,9 @@ namespace DualArrow
             }
             else if (lastX != 0 || lastY != 0)
             {
-                double dx = lastX * u.Speed;
-                double dy = lastY * u.Speed;
+                double speed = UseGeneralSpeed ? GeneralSpeed : u.Speed;
+                double dx = lastX * speed;
+                double dy = lastY * speed;
                 if (Acceleration)
                 {
                     double magnitude = Math.Sqrt((double)lastX * lastX + (double)lastY * lastY);
@@ -522,8 +540,24 @@ namespace DualArrow
         {
             User u;
             if (mouseMap.TryGetValue(device, out u)) return u;
+            string path = DevicePath(device);
+            // ¿Es un mouse que ya conocíamos (por ejemplo, después de hibernar)? Sigue siendo del mismo usuario.
+            if (path.Length > 0)
+            {
+                foreach (User known in users)
+                {
+                    int index = known.MousePaths.IndexOf(path);
+                    if (index < 0) continue;
+                    mouseMap.Remove(known.Mice[index]);
+                    known.Mice[index] = device;
+                    mouseMap[device] = known;
+                    RaiseChanged();
+                    return known;
+                }
+            }
             u = users.Count < MaxUsers ? CreateUser(device) : users[users.Count - 1];
             u.Mice.Add(device);
+            u.MousePaths.Add(path);
             mouseMap[device] = u;
             RaiseChanged();
             return u;
@@ -609,6 +643,19 @@ namespace DualArrow
         {
             u.Speed = Math.Round(Math.Max(0.2, Math.Min(3.0, speed)), 1);
             SaveProfile(u);
+            RaiseChanged();
+        }
+
+        // Velocidad general (la misma para todos), si está activada.
+        public void SetGeneralSpeed(double speed)
+        {
+            GeneralSpeed = Math.Round(Math.Max(0.2, Math.Min(3.0, speed)), 1);
+            RaiseChanged();
+        }
+
+        public void SetUseGeneralSpeed(bool on)
+        {
+            UseGeneralSpeed = on;
             RaiseChanged();
         }
 
@@ -723,11 +770,26 @@ namespace DualArrow
         {
             User u;
             if (keyboardMap.TryGetValue(device, out u)) return u;
+            string path = DevicePath(device);
+            if (path.Length > 0)
+            {
+                foreach (User known in users)
+                {
+                    int index = known.KeyboardPaths.IndexOf(path);
+                    if (index < 0) continue;
+                    keyboardMap.Remove(known.Keyboards[index]);
+                    known.Keyboards[index] = device;
+                    keyboardMap[device] = known;
+                    RaiseChanged();
+                    return known;
+                }
+            }
             u = lastMoved;
             if (u == null) u = active;
             if (u == null && users.Count > 0) u = users[0];
             if (u == null) return null;
             u.Keyboards.Add(device);
+            u.KeyboardPaths.Add(path);
             keyboardMap[device] = u;
             RaiseChanged();
             return u;
@@ -812,11 +874,17 @@ namespace DualArrow
         public void Tick()
         {
             int now = Environment.TickCount;
+            LastTickTime = now;
             if (devicesDirty && now - devicesDirtyTick >= 300) RefreshDevices();
-            if (now - lastWatchdog >= 1500)
+            if (now - lastWatchdog >= 700)
             {
                 lastWatchdog = now;
                 Watchdog();
+            }
+            if (now - lastFullscreenCheck >= 1000)
+            {
+                lastFullscreenCheck = now;
+                CheckFullscreen();
             }
 
             bool show = enabled && users.Count >= 2;
@@ -866,6 +934,32 @@ namespace DualArrow
             rawMouseEvents = 0;
             rawKeyEvents = 0;
 
+            // Los mouse se mueven (Raw Input lo ve) pero el control del cursor no ve nada:
+            // Windows lo quitó. Lo reinstalamos al instante para que el cursor no quede "suelto".
+            bool mouseHookLost = enabled && rawMouse >= 8 && physicalMouse == 0;
+            bool keyboardHookLost = enabled && keyboardMode && rawKeys >= 2 && physicalKeys == 0;
+            if (mouseHookLost || keyboardHookLost)
+            {
+                int now = Environment.TickCount;
+                if (now - hookRepairWindow > 60000)
+                {
+                    hookRepairWindow = now;
+                    hookRepairs = 0;
+                }
+                hookRepairs++;
+                if (hookRepairs <= 5)
+                {
+                    Hooks.Reinstall();
+                }
+                else
+                {
+                    Disable();
+                    RaiseWarning("Windows desactivó varias veces el control del mouse (suele pasar con la PC muy ocupada), " +
+                                 "así que pausé DualArrow para que no te quedes sin cursor.\n\nTocá \"ACTIVAR\" para seguir.");
+                }
+                return;
+            }
+
             if (enabled && physicalMouse >= 20 && rawMouse == 0)
             {
                 Disable();
@@ -878,6 +972,61 @@ namespace DualArrow
                 SetKeyboardMode(false);
                 RaiseWarning("No pude leer los teclados por separado, así que desactivé el teclado doble.");
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Pausa automática en juegos (pantalla completa)
+        // ------------------------------------------------------------------
+
+        private void CheckFullscreen()
+        {
+            if (!AutoPauseGames)
+            {
+                if (autoPaused)
+                {
+                    autoPaused = false;
+                    Enable();
+                }
+                return;
+            }
+            bool fullscreen = IsFullscreenAppActive();
+            if (fullscreen && enabled)
+            {
+                Disable();
+                autoPaused = true;
+                RaiseChanged();
+            }
+            else if (!fullscreen && autoPaused)
+            {
+                autoPaused = false;
+                Enable();
+            }
+        }
+
+        // Si el usuario toca PAUSAR / ACTIVAR, manda él: dejamos de reactivar solos.
+        public void ClearAutoPause()
+        {
+            autoPaused = false;
+        }
+
+        private bool IsFullscreenAppActive()
+        {
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+            uint pid;
+            Native.GetWindowThreadProcessId(fg, out pid);
+            if (pid == myPid) return false;
+            StringBuilder cls = new StringBuilder(64);
+            Native.GetClassName(fg, cls, cls.Capacity);
+            string name = cls.ToString();
+            if (name == "Progman" || name == "WorkerW" || name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd")
+                return false; // el escritorio y la barra de tareas no cuentan
+            int state;
+            if (Native.SHQueryUserNotificationState(out state) == 0 && state == 3) return true; // juego DirectX a pantalla completa
+            Native.RECT r;
+            if (!Native.GetWindowRect(fg, out r)) return false;
+            Rectangle screen = Screen.FromHandle(fg).Bounds;
+            return r.Left <= screen.Left && r.Top <= screen.Top && r.Right >= screen.Right && r.Bottom >= screen.Bottom;
         }
 
         // ------------------------------------------------------------------
@@ -1151,6 +1300,33 @@ namespace DualArrow
             return second < 0 ? id : id.Substring(0, second);
         }
 
+        // La PC volvió de hibernar / suspender / bloqueo: reinstalamos el control del mouse,
+        // volvemos a contar dispositivos y a aplicar la flecha de color desde cero.
+        public void OnResume()
+        {
+            ReleaseEverything();
+            Hooks.Reinstall();
+            deviceNames.Clear();
+            physicalCache.Clear();
+            devicesDirty = true;
+            devicesDirtyTick = Environment.TickCount;
+            if (SystemCursor.Hidden) SystemCursor.Restore(); // el próximo "latido" la vuelve a ocultar si corresponde
+            if (active != null)
+            {
+                Native.POINT p;
+                Native.GetCursorPos(out p);
+                active.X = p.X;
+                active.Y = p.Y;
+                active.Dirty = true;
+            }
+            Interlocked.Exchange(ref Hooks.PhysicalMouseEvents, 0);
+            Interlocked.Exchange(ref Hooks.PhysicalKeyEvents, 0);
+            rawMouseEvents = 0;
+            rawKeyEvents = 0;
+            hookRepairs = 0;
+            RaiseChanged();
+        }
+
         // Un error inesperado: soltamos todo, pausamos y avisamos.
         public void Fail(string message)
         {
@@ -1171,6 +1347,10 @@ namespace DualArrow
             snap.IntegratedPointers = integratedPointers;
             snap.Keyboards = keyboardCount;
             snap.Simultaneous = SimultaneousMode;
+            snap.AutoPauseGames = AutoPauseGames;
+            snap.AutoPaused = autoPaused;
+            snap.UseGeneralSpeed = UseGeneralSpeed;
+            snap.GeneralSpeed = GeneralSpeed;
             snap.DeviceReport = new List<string>(deviceReport);
             snap.Lines = Describe();
             foreach (User u in users)

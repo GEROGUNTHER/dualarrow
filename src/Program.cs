@@ -1,5 +1,6 @@
 ﻿// DualArrow - varios cursores en una misma PC con Windows.
 using System;
+using System.Runtime;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,7 +9,7 @@ namespace DualArrow
     internal static class App
     {
         public const string Name = "DualArrow";
-        public const string Version = "0.4";
+        public const string Version = "0.5";
     }
 
     internal static class Program
@@ -21,11 +22,13 @@ namespace DualArrow
 
             bool restoreOnly = false;
             bool silent = false;
+            bool restarted = false;
             foreach (string a in args)
             {
                 string arg = a.ToLowerInvariant();
                 if (arg == "/restaurar") restoreOnly = true;
                 if (arg == "/silencioso") silent = true;
+                if (arg == "/reinicio") restarted = true;
             }
             if (restoreOnly)
             {
@@ -35,14 +38,27 @@ namespace DualArrow
 
             MakeDpiAware();
 
-            bool createdNew;
-            using (Mutex mutex = new Mutex(true, "Local\\DualArrow-una-sola-instancia", out createdNew))
+            // Menos pausas del recolector de memoria = el control del mouse nunca "llega tarde".
+            try { GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency; } catch { }
+
+            using (Mutex mutex = new Mutex(false, "Local\\DualArrow-una-sola-instancia"))
             {
-                if (!createdNew)
+                bool owned;
+                try
+                {
+                    // Si se está reiniciando, espera a que la copia anterior termine de cerrarse.
+                    owned = mutex.WaitOne(restarted ? 8000 : 0);
+                }
+                catch (AbandonedMutexException)
+                {
+                    owned = true;
+                }
+                if (!owned)
                 {
                     MessageBox.Show("DualArrow ya está abierto.", App.Name);
                     return;
                 }
+                MainForm.RestartedAfterHang = restarted;
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -64,6 +80,7 @@ namespace DualArrow
                 {
                     SafeStop();
                     Native.timeEndPeriod(1);
+                    try { mutex.ReleaseMutex(); } catch { }
                 }
             }
         }
