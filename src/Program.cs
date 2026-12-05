@@ -9,7 +9,7 @@ namespace DualArrow
     internal static class App
     {
         public const string Name = "DualArrow";
-        public const string Version = "0.6.1";
+        public const string Version = "0.6.2";
     }
 
     internal static class Program
@@ -17,9 +17,6 @@ namespace DualArrow
         [STAThread]
         private static void Main(string[] args)
         {
-            // Por si la app se cerró de golpe la vez anterior: la flecha de Windows vuelve siempre al abrir.
-            SystemCursor.Restore();
-
             bool restoreOnly = false;
             bool silent = false;
             bool restarted = false;
@@ -32,6 +29,7 @@ namespace DualArrow
             }
             if (restoreOnly)
             {
+                SystemCursor.Restore();
                 if (!silent) MessageBox.Show("Listo: la flecha del mouse de Windows volvió a la normalidad.", App.Name);
                 return;
             }
@@ -55,9 +53,22 @@ namespace DualArrow
                 }
                 if (!owned)
                 {
-                    MessageBox.Show("DualArrow ya está abierto.", App.Name);
+                    // Ya está abierto: no tocamos nada (ni la flecha ni el mouse) y le pedimos
+                    // a la copia abierta que muestre su panel.
+                    try
+                    {
+                        Native.AllowSetForegroundWindow(-1);
+                        using (EventWaitHandle show = EventWaitHandle.OpenExisting(ShowEventName))
+                        {
+                            show.Set();
+                        }
+                    }
+                    catch { }
                     return;
                 }
+
+                // Por si la app se cerró de golpe la vez anterior: la flecha de Windows vuelve siempre al abrir.
+                SystemCursor.Restore();
                 MainForm.RestartedAfterHang = restarted;
 
                 Application.EnableVisualStyles();
@@ -74,7 +85,9 @@ namespace DualArrow
                 Native.timeBeginPeriod(1);
                 try
                 {
-                    Application.Run(new MainForm());
+                    MainForm form = new MainForm();
+                    ListenForShowRequests(form);
+                    Application.Run(form);
                 }
                 finally
                 {
@@ -83,6 +96,37 @@ namespace DualArrow
                     try { mutex.ReleaseMutex(); } catch { }
                 }
             }
+        }
+
+        private const string ShowEventName = "Local\\DualArrow-mostrar-panel";
+
+        // Espera los pedidos de "mostrar el panel" de una segunda copia de DualArrow.
+        private static void ListenForShowRequests(MainForm form)
+        {
+            EventWaitHandle show;
+            try
+            {
+                show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+            }
+            catch
+            {
+                return;
+            }
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    while (show.WaitOne())
+                    {
+                        try { form.BeginInvoke(new MethodInvoker(form.ShowPanel)); }
+                        catch { }
+                    }
+                }
+                catch { }
+            });
+            t.IsBackground = true;
+            t.Name = "DualArrow mostrar panel";
+            t.Start();
         }
 
         // Suelta el mouse y el teclado y devuelve la flecha normal de Windows.

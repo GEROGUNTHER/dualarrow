@@ -52,6 +52,15 @@ namespace DualArrow
         public static bool RestartedAfterHang;   // la app se reinició sola porque se había trabado
         private readonly List<UserRow> rows = new List<UserRow>();
 
+        // Alguien volvió a abrir DualArrow estando ya abierto: mostramos el panel.
+        public void ShowPanel()
+        {
+            if (closing || IsDisposed) return;
+            if (!Visible) Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
         public MainForm()
         {
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
@@ -511,10 +520,12 @@ namespace DualArrow
                 MessageBox.Show(this, "Windows no permitió instalar el control del mouse (hook). " +
                     "Puede ser el antivirus. La app queda en pausa.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            else
+            else if (RestartedAfterHang)
             {
+                // Se reinició sola después de trabarse: sigue como estaba (activa).
                 host.Invoke(new MethodInvoker(host.Engine.Enable));
             }
+            // Al abrirla, DualArrow empieza en pausa: se activa con el botón ACTIVAR.
             RequestRefresh();
 
             // Vigila que el hilo de los mouse siga vivo; si se traba, se reinicia solo.

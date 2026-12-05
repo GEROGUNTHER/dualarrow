@@ -300,6 +300,13 @@ namespace DualArrow
         public const int WTS_SESSION_UNLOCK = 0x8;
         public const int WTS_CONSOLE_CONNECT = 0x1;
         public const int WM_DISPLAYCHANGE = 0x007E;
+        public const int SM_SWAPBUTTON = 23;
+
+        [DllImport("user32.dll")]
+        public static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        public static extern bool AllowSetForegroundWindow(int dwProcessId);
         public const int WM_DWMCOMPOSITIONCHANGED = 0x031E;
 
         [DllImport("wtsapi32.dll")]

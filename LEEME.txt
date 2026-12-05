@@ -1,4 +1,4 @@
-﻿DualArrow 0.6.1 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
+﻿DualArrow 0.6.2 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
 =====================================================================================
 Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su color.
 
@@ -26,7 +26,8 @@ se descarga, se instala y se vuelve a abrir sola. Hace falta internet solo para 
 USARLO
 1. Conectá de 2 a 4 mouse (USB, inalámbricos o Bluetooth) y, si querés, hasta 4 teclados.
    El touchpad de la notebook no funciona como cursor aparte.
-2. Abrí DualArrow desde el Escritorio. Arriba vas a ver cuántos mouse y teclados detectó.
+2. Abrí DualArrow desde el Escritorio: abre en pausa, tocá ACTIVAR para empezar.
+   Arriba vas a ver cuántos mouse y teclados detectó.
    Si hay 0 o 1 mouse, te avisa que conectes otro.
 3. Mové cada mouse: cada uno se convierte en "Usuario 1", "Usuario 2", etc.,
    con SU flecha de color (la flecha blanca de Windows se oculta).
@@ -72,6 +73,14 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 - Si la app se traba, se reinicia sola y te avisa.
 
 
+NOVEDADES DE LA 0.6.2
+- Arreglado: si DualArrow estaba activo y lo volvías a abrir desde el Escritorio, aparecía
+  el cartel "ya está abierto" y después el clic dejaba de andar. Ahora no aparece ningún
+  cartel: se muestra el panel de DualArrow que ya estaba abierto.
+- Si Windows queda con un botón del mouse "trabado", DualArrow lo suelta solo.
+- Al abrirlo, DualArrow empieza en pausa: se activa con el botón ACTIVAR.
+
+
 NOVEDADES DE LA 0.6.1
 - Arreglado: al volver de hibernar o suspender, las flechas de color a veces no se veían
   (había que tocar PAUSAR a ciegas). Ahora DualArrow las vuelve a dibujar solo.
@@ -103,7 +112,7 @@ NOVEDADES DE LA 0.4
 - Actualizaciones automáticas desde GitHub.
 
 
-LIMITACIONES DE ESTA VERSIÓN (0.6.1)
+LIMITACIONES DE ESTA VERSIÓN (0.6.2)
 - Juegos tipo shooter u otros que leen el mouse directo: todos los mouse mueven la misma
   cámara. DualArrow sirve para lo que se maneja con el cursor de Windows.
 - Con "Colores fijos", todas las flechas tienen forma de flecha (no cambian a la "I" de texto
