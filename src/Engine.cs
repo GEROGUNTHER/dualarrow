@@ -124,6 +124,7 @@ namespace DualArrow
         private int hookRepairs;          // reparaciones del control del mouse en el último minuto
         private int hookRepairWindow;
         private int lastCursorRestoreTry;
+        private readonly int[] stuckChecks = new int[3]; // controles seguidos con un botón "trabado"
         // Después de hibernar / suspender / cambiar la pantalla, Windows a veces deja de dibujar
         // las flechas de color (quedan "puestas" pero invisibles). Las rehacemos de cero varias
         // veces durante los primeros segundos, porque la pantalla tarda en acomodarse.
@@ -947,6 +948,7 @@ namespace DualArrow
         // para que nunca te quedes sin mouse o sin teclado.
         private void Watchdog()
         {
+            if (enabled) FixStuckButtons();
             int physicalMouse = Interlocked.Exchange(ref Hooks.PhysicalMouseEvents, 0);
             int physicalKeys = Interlocked.Exchange(ref Hooks.PhysicalKeyEvents, 0);
             int rawMouse = rawMouseEvents;
@@ -1346,6 +1348,38 @@ namespace DualArrow
             rawKeyEvents = 0;
             hookRepairs = 0;
             RaiseChanged();
+        }
+
+        // Si Windows quedó creyendo que un botón del mouse sigue apretado pero ningún usuario
+        // lo tiene apretado (por ejemplo, porque Windows quitó el control del mouse justo en
+        // medio de un clic), ningún clic más funciona. Lo soltamos.
+        private void FixStuckButtons()
+        {
+            bool swapped = Native.GetSystemMetrics(Native.SM_SWAPBUTTON) != 0;
+            for (int i = 0; i < 3; i++)
+            {
+                int bit = 1 << i;
+                bool ours = false;
+                foreach (User u in users)
+                {
+                    if ((u.ButtonsHeld & bit) != 0) ours = true;
+                }
+                int vk = i == 2 ? 0x04 : ((i == 0) != swapped ? 0x01 : 0x02); // izquierdo / derecho / medio
+                bool down = (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
+                if (down && !ours)
+                {
+                    stuckChecks[i]++;
+                    if (stuckChecks[i] >= 2)
+                    {
+                        SendMouse(SendUp[i], XData[i]);
+                        stuckChecks[i] = 0;
+                    }
+                }
+                else
+                {
+                    stuckChecks[i] = 0;
+                }
+            }
         }
 
         // Pide rehacer las flechas de color ahora y unas veces más en los próximos segundos.
