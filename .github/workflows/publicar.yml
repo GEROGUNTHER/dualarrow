@@ -1,5 +1,6 @@
 # DualArrow - publica una versión nueva automáticamente.
 # Cada vez que se sube código a "main": lee la versión de src/Program.cs (App.Version).
+# En una propuesta de cambios (pull request) solo compila de prueba, sin publicar.
 # Si todavía no existe el release "v<versión>", compila de prueba en Windows (si hay errores,
 # NO publica nada) y crea el release con DualArrow.zip. Las apps instaladas lo ofrecen solas.
 name: Publicar version
@@ -7,6 +8,7 @@ name: Publicar version
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -47,7 +49,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error "La compilacion fallo: no se publica."; exit 1 }
 
       - name: Armar DualArrow.zip
-        if: steps.existe.outputs.si == 'false'
+        if: steps.existe.outputs.si == 'false' && github.event_name != 'pull_request'
         shell: pwsh
         run: |
           New-Item -ItemType Directory DualArrow | Out-Null
@@ -56,7 +58,7 @@ jobs:
           Compress-Archive -Path DualArrow -DestinationPath DualArrow.zip
 
       - name: Publicar el release
-        if: steps.existe.outputs.si == 'false'
+        if: steps.existe.outputs.si == 'false' && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
