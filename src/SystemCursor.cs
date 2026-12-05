@@ -29,24 +29,28 @@ namespace DualArrow
             for (int i = 0; i < andMask.Length; i++) andMask[i] = 0xFF; // 100% transparente
             IntPtr blank = Native.CreateCursor(IntPtr.Zero, 0, 0, 32, 32, andMask, xorMask);
             if (blank == IntPtr.Zero) return;
+            bool any = false;
             foreach (uint id in Ids)
             {
                 IntPtr copy = Native.CopyIcon(blank); // SetSystemCursor se "come" la copia
-                if (copy != IntPtr.Zero) Native.SetSystemCursor(copy, id);
+                if (copy != IntPtr.Zero && Native.SetSystemCursor(copy, id)) any = true;
             }
             Native.DestroyCursor(blank);
-            hidden = true;
+            if (any) hidden = true; // si Windows no la dejó ocultar (pantalla de bloqueo), se reintenta
         }
 
         // Vuelve a cargar los cursores normales de Windows (siempre es seguro llamarlo).
-        public static void Restore()
+        // Si Windows no lo acepta en ese momento, queda marcado como oculto para reintentar.
+        public static bool Restore()
         {
+            bool ok = false;
             try
             {
-                Native.SystemParametersInfo(Native.SPI_SETCURSORS, 0, IntPtr.Zero, 0);
+                ok = Native.SystemParametersInfo(Native.SPI_SETCURSORS, 0, IntPtr.Zero, 0);
             }
             catch { }
-            hidden = false;
+            if (ok) hidden = false;
+            return ok;
         }
     }
 }

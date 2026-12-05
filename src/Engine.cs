@@ -123,6 +123,13 @@ namespace DualArrow
         private bool autoPaused;          // pausado solo por un juego en pantalla completa
         private int hookRepairs;          // reparaciones del control del mouse en el último minuto
         private int hookRepairWindow;
+        private int lastCursorRestoreTry;
+        // Después de hibernar / suspender / cambiar la pantalla, Windows a veces deja de dibujar
+        // las flechas de color (quedan "puestas" pero invisibles). Las rehacemos de cero varias
+        // veces durante los primeros segundos, porque la pantalla tarda en acomodarse.
+        private static readonly int[] RedrawDelays = { 0, 1500, 4000, 10000, 25000 };
+        private int redrawStart;
+        private int redrawStep = RedrawDelays.Length; // = nada pendiente
 
         public volatile int LastTickTime = Environment.TickCount; // "latido": el panel lo vigila
         public bool AutoPauseGames;       // Pausa automática en juegos (pantalla completa)
@@ -874,7 +881,16 @@ namespace DualArrow
         public void Tick()
         {
             int now = Environment.TickCount;
+            int previousTick = LastTickTime;
             LastTickTime = now;
+            // Si pasaron varios segundos sin "latido", la PC estuvo dormida aunque Windows no haya avisado.
+            if (now - previousTick > 5000) OnResume();
+            if (redrawStep < RedrawDelays.Length && now - redrawStart >= RedrawDelays[redrawStep])
+            {
+                redrawStep++;
+                RebuildCursorWindows();
+                if (SystemCursor.Hidden) SystemCursor.Restore(); // se vuelve a ocultar enseguida si corresponde
+            }
             if (devicesDirty && now - devicesDirtyTick >= 300) RefreshDevices();
             if (now - lastWatchdog >= 700)
             {
@@ -893,7 +909,11 @@ namespace DualArrow
 
             bool hideWindowsCursor = show && OwnColors;
             if (hideWindowsCursor && !SystemCursor.Hidden) SystemCursor.Hide();
-            else if (!hideWindowsCursor && SystemCursor.Hidden) SystemCursor.Restore();
+            else if (!hideWindowsCursor && SystemCursor.Hidden && now - lastCursorRestoreTry >= 250)
+            {
+                lastCursorRestoreTry = now;
+                SystemCursor.Restore();
+            }
 
             foreach (User u in users)
             {
@@ -1311,6 +1331,7 @@ namespace DualArrow
             devicesDirty = true;
             devicesDirtyTick = Environment.TickCount;
             if (SystemCursor.Hidden) SystemCursor.Restore(); // el próximo "latido" la vuelve a ocultar si corresponde
+            ScheduleRedraw();
             if (active != null)
             {
                 Native.POINT p;
@@ -1325,6 +1346,37 @@ namespace DualArrow
             rawKeyEvents = 0;
             hookRepairs = 0;
             RaiseChanged();
+        }
+
+        // Pide rehacer las flechas de color ahora y unas veces más en los próximos segundos.
+        public void ScheduleRedraw()
+        {
+            redrawStart = Environment.TickCount;
+            redrawStep = 0;
+        }
+
+        // Crea ventanas nuevas para las flechas de color y descarta las viejas
+        // (es lo mismo que pasaba al tocar PAUSAR y ACTIVAR, pero automático).
+        private void RebuildCursorWindows()
+        {
+            foreach (User u in users)
+            {
+                CursorWindow old = u.Cursor;
+                CursorWindow fresh = new CursorWindow(u.Color, u.Number, scale, u.Size);
+                fresh.Compact = old != null && old.Compact;
+                u.Cursor = fresh;
+                u.Dirty = true;
+                if (old != null)
+                {
+                    try
+                    {
+                        old.Hide();
+                        old.Close();
+                        old.Dispose();
+                    }
+                    catch { }
+                }
+            }
         }
 
         // Un error inesperado: soltamos todo, pausamos y avisamos.

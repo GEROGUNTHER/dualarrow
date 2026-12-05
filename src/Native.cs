@@ -299,6 +299,8 @@ namespace DualArrow
         public const int WM_WTSSESSION_CHANGE = 0x02B1;
         public const int WTS_SESSION_UNLOCK = 0x8;
         public const int WTS_CONSOLE_CONNECT = 0x1;
+        public const int WM_DISPLAYCHANGE = 0x007E;
+        public const int WM_DWMCOMPOSITIONCHANGED = 0x031E;
 
         [DllImport("wtsapi32.dll")]
         public static extern bool WTSRegisterSessionNotification(IntPtr hWnd, int dwFlags);

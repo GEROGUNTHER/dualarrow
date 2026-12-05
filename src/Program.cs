@@ -9,7 +9,7 @@ namespace DualArrow
     internal static class App
     {
         public const string Name = "DualArrow";
-        public const string Version = "0.6";
+        public const string Version = "0.6.1";
     }
 
     internal static class Program
