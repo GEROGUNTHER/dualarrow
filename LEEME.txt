@@ -78,6 +78,11 @@ NOVEDADES DE LA 0.7
   la versión nueva disponible, o si no se pudo consultar (tocándolo, busca de nuevo).
 
 
+NOVEDADES DE LA 0.6.1
+- Arreglado: al volver de hibernar o suspender, las flechas de color a veces no se veían
+  (había que tocar PAUSAR a ciegas). Ahora DualArrow las vuelve a dibujar solo.
+
+
 NOVEDADES DE LA 0.6
 - Instalador directo DualArrow-Setup.exe: un solo archivo, sin ZIP ni carpetas.
 - Las actualizaciones usan el instalador: más rápidas y sin compilar en la PC.
