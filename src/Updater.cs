@@ -1,7 +1,8 @@
 ﻿// DualArrow - actualizaciones automáticas desde GitHub.
 // Al abrir, pregunta a GitHub cuál es la última versión publicada (Releases).
 // Si hay una más nueva, el panel muestra el botón "Actualizar"; al tocarlo, descarga
-// el ZIP de esa versión, ejecuta su instalar.bat y la app se vuelve a abrir sola.
+// el instalador DualArrow-Setup.exe y lo ejecuta en silencio (la app se vuelve a abrir sola).
+// Si esa versión no trae instalador, usa el ZIP y su instalar.bat, como antes.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -18,6 +19,7 @@ namespace DualArrow
         public string Tag;
         public Version Version;
         public string ZipUrl;
+        public string SetupUrl;   // DualArrow-Setup.exe (desde la 0.6)
     }
 
     internal static class Updater
@@ -25,6 +27,7 @@ namespace DualArrow
         public const string Owner = "GEROGUNTHER";
         public const string Repo = "dualarrow";
         public const string AssetName = "DualArrow.zip";
+        public const string SetupName = "DualArrow-Setup.exe";
 
         public static Version Current
         {
@@ -61,21 +64,29 @@ namespace DualArrow
                 Version version = ParseVersion(tag.Groups[1].Value);
                 if (version == null) return null;
 
-                Match url = Regex.Match(json,
-                    "\"browser_download_url\"\\s*:\\s*\"([^\"]*/" + Regex.Escape(AssetName) + ")\"",
-                    RegexOptions.IgnoreCase);
-                if (!url.Success) return null;
-                string zipUrl = url.Groups[1].Value;
-                // Solo aceptamos archivos publicados en NUESTRO repositorio.
-                string allowed = "https://github.com/" + Owner + "/" + Repo + "/releases/download/";
-                if (!zipUrl.StartsWith(allowed, StringComparison.OrdinalIgnoreCase)) return null;
+                string zipUrl = AssetUrl(json, AssetName);
+                string setupUrl = AssetUrl(json, SetupName);
+                if (zipUrl == null && setupUrl == null) return null;
 
                 UpdateInfo info = new UpdateInfo();
                 info.Tag = tag.Groups[1].Value;
                 info.Version = version;
                 info.ZipUrl = zipUrl;
+                info.SetupUrl = setupUrl;
                 return info;
             }
+        }
+
+        // Enlace de descarga de un archivo del release, solo si es de NUESTRO repositorio.
+        private static string AssetUrl(string json, string name)
+        {
+            Match url = Regex.Match(json,
+                "\"browser_download_url\"\\s*:\\s*\"([^\"]*/" + Regex.Escape(name) + ")\"",
+                RegexOptions.IgnoreCase);
+            if (!url.Success) return null;
+            string value = url.Groups[1].Value;
+            string allowed = "https://github.com/" + Owner + "/" + Repo + "/releases/download/";
+            return value.StartsWith(allowed, StringComparison.OrdinalIgnoreCase) ? value : null;
         }
 
         // Descarga, descomprime y ejecuta el instalador de la versión nueva.
@@ -88,6 +99,22 @@ namespace DualArrow
                 string work = Path.Combine(Path.GetTempPath(), "DualArrow-actualizacion");
                 if (Directory.Exists(work)) Directory.Delete(work, true);
                 Directory.CreateDirectory(work);
+
+                if (info.SetupUrl != null)
+                {
+                    // Instalador directo: se instala en silencio y vuelve a abrir DualArrow.
+                    string setup = Path.Combine(work, SetupName);
+                    using (WebClient web = NewClient())
+                    {
+                        web.DownloadFile(info.SetupUrl, setup);
+                    }
+                    ProcessStartInfo run = new ProcessStartInfo(setup,
+                        "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS");
+                    run.UseShellExecute = true;
+                    Process.Start(run);
+                    return null;
+                }
+
                 string zip = Path.Combine(work, AssetName);
                 using (WebClient web = NewClient())
                 {
