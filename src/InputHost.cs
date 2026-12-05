@@ -128,6 +128,11 @@ namespace DualArrow
                 int ev = m.WParam.ToInt32();
                 if (ev == Native.WTS_SESSION_UNLOCK || ev == Native.WTS_CONSOLE_CONNECT) SafeResume();
             }
+            else if (m.Msg == Native.WM_DISPLAYCHANGE || m.Msg == Native.WM_DWMCOMPOSITIONCHANGED)
+            {
+                // Cambió la pantalla (o Windows reinició el dibujo de ventanas): rehacemos las flechas.
+                Engine.ScheduleRedraw();
+            }
             else if (m.Msg == Native.WM_INPUT_DEVICE_CHANGE)
             {
                 Engine.DeviceChanged(m.WParam.ToInt32(), m.LParam);
