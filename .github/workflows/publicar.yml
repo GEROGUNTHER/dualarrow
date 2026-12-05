@@ -1,8 +1,9 @@
 # DualArrow - publica una versión nueva automáticamente.
 # Cada vez que se sube código a "main": lee la versión de src/Program.cs (App.Version).
 # En una propuesta de cambios (pull request) solo compila de prueba, sin publicar.
-# Si todavía no existe el release "v<versión>", compila de prueba en Windows (si hay errores,
-# NO publica nada) y crea el release con DualArrow.zip. Las apps instaladas lo ofrecen solas.
+# Si todavía no existe el release "v<versión>", compila en Windows (si hay errores, NO publica
+# nada), arma el instalador directo DualArrow-Setup.exe y crea el release con el Setup y el ZIP.
+# Las apps instaladas lo ofrecen solas con el botón Actualizar.
 name: Publicar version
 
 on:
@@ -40,13 +41,24 @@ jobs:
           else { "si=false" >> $env:GITHUB_OUTPUT }
           exit 0
 
-      - name: Compilar de prueba (igual que instalar.bat)
+      - name: Compilar DualArrow.exe (igual que instalar.bat)
         if: steps.existe.outputs.si == 'false'
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force salida | Out-Null
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:prueba.exe /win32icon:assets\DualArrow.ico /resource:assets\DualArrow.ico,DualArrow.icon.ico /resource:assets\logo.png,DualArrow.logo.png /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll src\*.cs
+          & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:salida\DualArrow.exe /win32icon:assets\DualArrow.ico /resource:assets\DualArrow.ico,DualArrow.icon.ico /resource:assets\logo.png,DualArrow.logo.png /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll src\*.cs
           if ($LASTEXITCODE -ne 0) { Write-Error "La compilacion fallo: no se publica."; exit 1 }
+
+      - name: Armar el instalador DualArrow-Setup.exe
+        if: steps.existe.outputs.si == 'false'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" instalador\DualArrow.iss
+          if ($LASTEXITCODE -ne 0) { Write-Error "No se pudo armar el instalador."; exit 1 }
+          Get-Item salida\DualArrow-Setup.exe
 
       - name: Armar DualArrow.zip
         if: steps.existe.outputs.si == 'false' && github.event_name != 'pull_request'
@@ -64,4 +76,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          gh release create "v$v" DualArrow.zip --repo "${{ github.repository }}" --title "DualArrow $v" --notes "DualArrow $v. Las apps instaladas la ofrecen solas con el boton Actualizar."
+          gh release create "v$v" salida\DualArrow-Setup.exe DualArrow.zip --repo "${{ github.repository }}" --title "DualArrow $v" --notes "DualArrow $v. Las apps instaladas la ofrecen solas con el boton Actualizar."
