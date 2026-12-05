@@ -302,6 +302,45 @@ namespace DualArrow
         public const int WM_DISPLAYCHANGE = 0x007E;
         public const int SM_SWAPBUTTON = 23;
 
+        // ---- Pantalla que se apaga / se prende ----
+        public const int PBT_POWERSETTINGCHANGE = 0x8013;
+        public static readonly Guid GUID_CONSOLE_DISPLAY_STATE = new Guid("6FE69556-704A-47A0-8F24-C28D936FDA47");
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr RegisterPowerSettingNotification(IntPtr hRecipient, ref Guid PowerSettingGuid, int Flags);
+
+        // ---- Estado del cursor de Windows ----
+        public const int CURSOR_SHOWING = 0x1;
+        public const int CURSOR_SUPPRESSED = 0x2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CURSORINFO
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hCursor;
+            public POINT ptScreenPos;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool GetCursorInfo(ref CURSORINFO pci);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ICONINFO
+        {
+            public bool fIcon;
+            public int xHotspot;
+            public int yHotspot;
+            public IntPtr hbmMask;
+            public IntPtr hbmColor;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO piconinfo);
+
+        [DllImport("gdi32.dll")]
+        public static extern bool DeleteObject(IntPtr hObject);
+
         [DllImport("user32.dll")]
         public static extern short GetAsyncKeyState(int vKey);
 

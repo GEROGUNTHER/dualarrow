@@ -102,6 +102,13 @@ namespace DualArrow
             devices[1].hwndTarget = Handle;
             RawInputOk = Native.RegisterRawInputDevices(devices, 2, (uint)Marshal.SizeOf(typeof(Native.RAWINPUTDEVICE)));
             try { Native.WTSRegisterSessionNotification(Handle, 0); } catch { } // avisos de bloqueo/desbloqueo
+            try
+            {
+                // Avisos de pantalla apagada / prendida (sin que la PC se suspenda).
+                Guid display = Native.GUID_CONSOLE_DISPLAY_STATE;
+                Native.RegisterPowerSettingNotification(Handle, ref display, 0);
+            }
+            catch { }
         }
 
         private void SafeResume()
@@ -122,6 +129,17 @@ namespace DualArrow
             {
                 int ev = m.WParam.ToInt32();
                 if (ev == Native.PBT_APMRESUMESUSPEND || ev == Native.PBT_APMRESUMEAUTOMATIC) SafeResume();
+                else if (ev == Native.PBT_POWERSETTINGCHANGE && m.LParam != IntPtr.Zero)
+                {
+                    // POWERBROADCAST_SETTING: Guid (16 bytes), largo (4), dato (4). 0 = apagada, 1 = prendida, 2 = atenuada.
+                    try
+                    {
+                        byte[] g = new byte[16];
+                        Marshal.Copy(m.LParam, g, 0, 16);
+                        if (new Guid(g) == Native.GUID_CONSOLE_DISPLAY_STATE && Marshal.ReadInt32(m.LParam, 20) == 1) SafeResume();
+                    }
+                    catch { }
+                }
             }
             else if (m.Msg == Native.WM_WTSSESSION_CHANGE)
             {

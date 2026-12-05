@@ -15,6 +15,7 @@ namespace DualArrow
         };
 
         private static bool hidden;
+        public static bool EverHidden; // si alguna vez la ocultamos en esta sesión
 
         public static bool Hidden
         {
@@ -36,7 +37,7 @@ namespace DualArrow
                 if (copy != IntPtr.Zero && Native.SetSystemCursor(copy, id)) any = true;
             }
             Native.DestroyCursor(blank);
-            if (any) hidden = true; // si Windows no la dejó ocultar (pantalla de bloqueo), se reintenta
+            if (any) { hidden = true; EverHidden = true; } // si Windows no la dejó ocultar (pantalla de bloqueo), se reintenta
         }
 
         // Vuelve a cargar los cursores normales de Windows (siempre es seguro llamarlo).

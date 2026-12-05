@@ -124,7 +124,9 @@ namespace DualArrow
         private int hookRepairs;          // reparaciones del control del mouse en el último minuto
         private int hookRepairWindow;
         private int lastCursorRestoreTry;
-        private readonly int[] stuckChecks = new int[3]; // controles seguidos con un botón "trabado"
+        private readonly int[] stuckChecks = new int[3];
+        private int lastCursorCheck;
+        private int letRealMouseUntil;    // hasta cuándo dejamos pasar el mouse real (para "despertar" la flecha) // controles seguidos con un botón "trabado"
         // Después de hibernar / suspender / cambiar la pantalla, Windows a veces deja de dibujar
         // las flechas de color (quedan "puestas" pero invisibles). Las rehacemos de cero varias
         // veces durante los primeros segundos, porque la pantalla tarda en acomodarse.
@@ -909,6 +911,16 @@ namespace DualArrow
             if (reassertTopmost) lastTopmost = now;
 
             bool hideWindowsCursor = show && OwnColors;
+            if (now - lastCursorCheck >= 500)
+            {
+                lastCursorCheck = now;
+                CheckWindowsCursor(hideWindowsCursor);
+            }
+            if (letRealMouseUntil != 0 && now - letRealMouseUntil >= 0)
+            {
+                letRealMouseUntil = 0;
+                Hooks.BlockMouse = enabled;
+            }
             if (hideWindowsCursor && !SystemCursor.Hidden) SystemCursor.Hide();
             else if (!hideWindowsCursor && SystemCursor.Hidden && now - lastCursorRestoreTry >= 250)
             {
@@ -1379,6 +1391,63 @@ namespace DualArrow
                 {
                     stuckChecks[i] = 0;
                 }
+            }
+        }
+
+        // Red de seguridad para la flecha de Windows, cada medio segundo:
+        // 1) Si Windows la "escondió" (pasa al prender la pantalla o al usar la pantalla táctil:
+        //    solo vuelve con un movimiento del mouse REAL, que DualArrow bloquea), dejamos pasar
+        //    el mouse real un instante para que vuelva a aparecer.
+        // 2) Si tiene que verse pero quedó transparente (nuestra flecha "invisible"), la restauramos.
+        private void CheckWindowsCursor(bool shouldHide)
+        {
+            Native.CURSORINFO ci = new Native.CURSORINFO();
+            ci.cbSize = Marshal.SizeOf(typeof(Native.CURSORINFO));
+            if (!Native.GetCursorInfo(ref ci)) return;
+
+            if (enabled && (ci.flags & Native.CURSOR_SUPPRESSED) != 0 && letRealMouseUntil == 0)
+            {
+                Hooks.BlockMouse = false;
+                letRealMouseUntil = Environment.TickCount + 400;
+            }
+
+            if (!shouldHide && SystemCursor.EverHidden && (ci.flags & Native.CURSOR_SHOWING) != 0 && IsBlankCursor(ci.hCursor))
+            {
+                SystemCursor.Restore();
+            }
+        }
+
+        // ¿Es una flecha 100% transparente (como la que usa DualArrow para ocultar la de Windows)?
+        private static bool IsBlankCursor(IntPtr cursor)
+        {
+            if (cursor == IntPtr.Zero) return false;
+            Native.ICONINFO ii;
+            if (!Native.GetIconInfo(cursor, out ii)) return false;
+            try
+            {
+                if (ii.hbmColor != IntPtr.Zero || ii.hbmMask == IntPtr.Zero) return false; // las de color no son nuestras
+                using (Bitmap mask = Image.FromHbitmap(ii.hbmMask))
+                {
+                    int half = mask.Height / 2; // arriba: máscara AND; abajo: máscara XOR
+                    for (int y = 0; y < half; y++)
+                    {
+                        for (int x = 0; x < mask.Width; x++)
+                        {
+                            if (mask.GetPixel(x, y).R < 128) return false;        // AND en 0: se dibuja algo
+                            if (mask.GetPixel(x, y + half).R >= 128) return false; // XOR en 1: se invierte algo
+                        }
+                    }
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (ii.hbmMask != IntPtr.Zero) Native.DeleteObject(ii.hbmMask);
+                if (ii.hbmColor != IntPtr.Zero) Native.DeleteObject(ii.hbmColor);
             }
         }
 

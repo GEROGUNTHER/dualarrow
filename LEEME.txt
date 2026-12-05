@@ -79,6 +79,12 @@ NOVEDADES DE LA 0.7
   la versión nueva disponible, o si no se pudo consultar (tocándolo, busca de nuevo).
 
 
+NOVEDADES DE LA 0.6.3
+- Arreglado: después de que la pantalla se apagaba sola unos minutos, la flecha podía
+  quedar invisible. Ahora DualArrow se da cuenta cuando la pantalla vuelve a prenderse
+  y, si Windows esconde la flecha o la deja transparente, la hace aparecer de nuevo.
+
+
 NOVEDADES DE LA 0.6.2
 - Arreglado: si DualArrow estaba activo y lo volvías a abrir desde el Escritorio, aparecía
   el cartel "ya está abierto" y después el clic dejaba de andar. Ahora no aparece ningún
