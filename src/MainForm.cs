@@ -543,15 +543,8 @@ namespace DualArrow
                 }));
             }
 
-            // ¿Hay una versión nueva en GitHub?
-            Updater.CheckAsync(delegate(UpdateInfo info)
-            {
-                try
-                {
-                    BeginInvoke(new MethodInvoker(delegate { ShowUpdate(info); }));
-                }
-                catch { }
-            });
+            // ¿Hay una versión nueva?
+            CheckForUpdates();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -760,19 +753,70 @@ namespace DualArrow
         // Actualizaciones
         // ------------------------------------------------------------------
 
+        private bool checkingUpdates;
+
+        // Pregunta si hay versión nueva. El botón queda siempre visible: muestra la versión nueva,
+        // "Estás al día" o que no se pudo consultar (y en esos dos casos, tocarlo vuelve a buscar).
+        private void CheckForUpdates()
+        {
+            if (closing || checkingUpdates) return;
+            checkingUpdates = true;
+            Updater.CheckAsync(
+                delegate(UpdateInfo info)
+                {
+                    try { BeginInvoke(new MethodInvoker(delegate { checkingUpdates = false; ShowUpdate(info); })); }
+                    catch { }
+                },
+                delegate(bool reached)
+                {
+                    try { BeginInvoke(new MethodInvoker(delegate { checkingUpdates = false; ShowNoUpdate(reached); })); }
+                    catch { }
+                });
+        }
+
+        private void SetUpdateLook(bool highlight)
+        {
+            updateButton.BackColor = highlight ? Color.FromArgb(10, 42, 51) : Theme.Card;
+            updateButton.ForeColor = highlight ? Theme.Cyan : Theme.TextMuted;
+            updateButton.FlatAppearance.BorderColor = highlight ? Theme.Cyan : Color.FromArgb(45, 55, 80);
+            updateButton.Font = new Font("Segoe UI", highlight ? 10f : 9f, highlight ? FontStyle.Bold : FontStyle.Regular);
+        }
+
         private void ShowUpdate(UpdateInfo info)
         {
             if (closing) return;
             pendingUpdate = info;
+            SetUpdateLook(true);
+            updateButton.Enabled = true;
             updateButton.Text = "⬆  Nueva versión " + info.Tag + " disponible  —  tocá para actualizar";
             updateButton.Visible = true;
             FitToScreen();
         }
 
+        private void ShowNoUpdate(bool reached)
+        {
+            if (closing) return;
+            pendingUpdate = null;
+            SetUpdateLook(false);
+            updateButton.Enabled = true;
+            updateButton.Text = reached
+                ? "✔  Estás al día (v" + App.Version + ")  ·  tocá para buscar de nuevo"
+                : "No se pudo buscar actualizaciones (¿sin internet?)  ·  tocá para reintentar";
+            bool wasVisible = updateButton.Visible;
+            updateButton.Visible = true;
+            if (!wasVisible) FitToScreen();
+        }
+
         private void StartUpdate()
         {
             UpdateInfo info = pendingUpdate;
-            if (info == null) return;
+            if (info == null)
+            {
+                if (checkingUpdates) return;
+                updateButton.Text = "Buscando actualizaciones...";
+                CheckForUpdates();
+                return;
+            }
             DialogResult answer = MessageBox.Show(this,
                 "Se va a descargar e instalar DualArrow " + info.Tag + ".\n" +
                 "La app se cierra y se vuelve a abrir sola en unos segundos.\n\n¿Actualizar ahora?",
