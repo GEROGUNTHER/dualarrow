@@ -1,0 +1,125 @@
+﻿// DualArrow - hilo de entrada.
+// Lee los mouse y teclados y dibuja las flechas en un hilo PROPIO, separado del panel.
+// Así, aunque el panel esté ocupado (por ejemplo, Windows esperando que sueltes el botón
+// de minimizar o de cerrar, o mientras movés la ventana), los mouse nunca se congelan.
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace DualArrow
+{
+    internal sealed class InputHost : Form
+    {
+        public readonly Engine Engine;
+        public bool RawInputOk;
+        private readonly System.Windows.Forms.Timer timer;
+        private Thread thread;
+
+        private InputHost(float scale)
+        {
+            ShowInTaskbar = false;
+            FormBorderStyle = FormBorderStyle.None;
+            Engine = new Engine(scale);
+            timer = new System.Windows.Forms.Timer();
+            timer.Interval = 10;
+            timer.Tick += delegate
+            {
+                try
+                {
+                    Engine.Tick();
+                }
+                catch (Exception ex)
+                {
+                    Engine.Fail(ex.Message);
+                }
+            };
+        }
+
+        // Crea el hilo, la ventana invisible que recibe Raw Input y arranca su propio bucle de mensajes.
+        public static InputHost StartThread(float scale)
+        {
+            InputHost host = null;
+            ManualResetEvent ready = new ManualResetEvent(false);
+            Thread t = new Thread(delegate()
+            {
+                host = new InputHost(scale);
+                IntPtr handle = host.Handle; // crea la ventana (invisible) y registra Raw Input
+                try { host.Engine.RefreshDevices(); } catch { }
+                host.timer.Start();
+                ready.Set();
+                Application.Run();           // bucle de mensajes de este hilo
+                host.timer.Stop();
+                host.Dispose();
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.AboveNormal;
+            t.Name = "DualArrow entrada";
+            t.Start();
+            if (!ready.WaitOne(5000) || host == null) return null;
+            host.thread = t;
+            return host;
+        }
+
+        public void StopThread()
+        {
+            try
+            {
+                Invoke(new MethodInvoker(delegate
+                {
+                    Engine.Shutdown();
+                    timer.Stop();
+                    Application.ExitThread();
+                }));
+            }
+            catch { }
+            if (thread != null) thread.Join(2000);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= Native.WS_EX_TOOLWINDOW; // nunca aparece en Alt+Tab
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Native.RAWINPUTDEVICE[] devices = new Native.RAWINPUTDEVICE[2];
+            devices[0].usUsagePage = 0x01;
+            devices[0].usUsage = 0x02;      // mouse
+            devices[0].dwFlags = Native.RIDEV_INPUTSINK | Native.RIDEV_DEVNOTIFY;
+            devices[0].hwndTarget = Handle;
+            devices[1].usUsagePage = 0x01;
+            devices[1].usUsage = 0x06;      // teclado
+            devices[1].dwFlags = Native.RIDEV_INPUTSINK | Native.RIDEV_DEVNOTIFY;
+            devices[1].hwndTarget = Handle;
+            RawInputOk = Native.RegisterRawInputDevices(devices, 2, (uint)Marshal.SizeOf(typeof(Native.RAWINPUTDEVICE)));
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == Native.WM_INPUT_DEVICE_CHANGE)
+            {
+                Engine.DeviceChanged(m.WParam.ToInt32(), m.LParam);
+            }
+            else if (m.Msg == Native.WM_INPUT)
+            {
+                try
+                {
+                    Engine.ProcessRawInput(m.LParam);
+                }
+                catch (Exception ex)
+                {
+                    Engine.Fail(ex.Message);
+                }
+            }
+            base.WndProc(ref m);
+        }
+    }
+}
