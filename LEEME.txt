@@ -1,11 +1,11 @@
-﻿DualArrow 0.6 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
+﻿DualArrow 0.7 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
 =====================================================================================
 Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su color.
 
 
 INSTALAR (una sola vez)
-1. Descargá el instalador (siempre la última versión):
-   https://github.com/GEROGUNTHER/dualarrow/releases/latest/download/DualArrow-Setup.exe
+1. Descargá el instalador desde la página de DualArrow (siempre la última versión):
+   https://DOMINIO-PENDIENTE/dualarrow
 2. Doble clic en DualArrow-Setup.exe.
    Si aparece "Windows protegió su PC": "Más información" > "Ejecutar de todas formas".
 3. "Siguiente" / "Instalar". Crea el acceso directo en el Escritorio y en el menú Inicio,
@@ -13,7 +13,7 @@ INSTALAR (una sola vez)
 
 Para compartir DualArrow con otra persona, mandale ese mismo enlace.
 
-Alternativa (sin instalador): descargar DualArrow.zip desde la misma página de Releases,
+Alternativa (sin instalador): descargar DualArrow.zip desde la misma página,
 extraerlo y hacer doble clic en "instalar.bat".
 
 
@@ -72,6 +72,12 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 - Si la app se traba, se reinicia sola y te avisa.
 
 
+NOVEDADES DE LA 0.7
+- Descargas y actualizaciones desde el sitio de DualArrow.
+- Arriba del panel se ve siempre el estado de las actualizaciones: "Estás al día",
+  la versión nueva disponible, o si no se pudo consultar (tocándolo, busca de nuevo).
+
+
 NOVEDADES DE LA 0.6
 - Instalador directo DualArrow-Setup.exe: un solo archivo, sin ZIP ni carpetas.
 - Las actualizaciones usan el instalador: más rápidas y sin compilar en la PC.
@@ -95,10 +101,10 @@ NOVEDADES DE LA 0.4
 - Modo Simultáneo (experimental).
 - Conteo de mouse por aparato físico (un mouse inalámbrico ya no cuenta doble)
   y botón "Ver dispositivos detectados".
-- Actualizaciones automáticas desde GitHub.
+- Actualizaciones automáticas.
 
 
-LIMITACIONES DE ESTA VERSIÓN (0.6)
+LIMITACIONES DE ESTA VERSIÓN (0.7)
 - Juegos tipo shooter u otros que leen el mouse directo: todos los mouse mueven la misma
   cámara. DualArrow sirve para lo que se maneja con el cursor de Windows.
 - Con "Colores fijos", todas las flechas tienen forma de flecha (no cambian a la "I" de texto

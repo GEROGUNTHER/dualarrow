@@ -9,7 +9,9 @@ namespace DualArrow
     internal static class App
     {
         public const string Name = "DualArrow";
-        public const string Version = "0.6";
+        public const string Version = "0.7";
+        // Sitio desde donde se descarga y se actualiza la app (sin barra al final).
+        public const string Site = "https://DOMINIO-PENDIENTE";
     }
 
     internal static class Program
