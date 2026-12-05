@@ -1,0 +1,65 @@
+# DualArrow - publica una versión nueva automáticamente.
+# Cada vez que se sube código a "main": lee la versión de src/Program.cs (App.Version).
+# Si todavía no existe el release "v<versión>", compila de prueba en Windows (si hay errores,
+# NO publica nada) y crea el release con DualArrow.zip. Las apps instaladas lo ofrecen solas.
+name: Publicar version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Leer la version de la app
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path src/Program.cs -Pattern 'Version = "([0-9.]+)"'
+          $v = $m.Matches[0].Groups[1].Value
+          Write-Host "Version: $v"
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Ver si ya esta publicada
+        id: existe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { "si=true" >> $env:GITHUB_OUTPUT; Write-Host "Ya existe, no se publica de nuevo." }
+          else { "si=false" >> $env:GITHUB_OUTPUT }
+          exit 0
+
+      - name: Compilar de prueba (igual que instalar.bat)
+        if: steps.existe.outputs.si == 'false'
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:prueba.exe /win32icon:assets\DualArrow.ico /resource:assets\DualArrow.ico,DualArrow.icon.ico /resource:assets\logo.png,DualArrow.logo.png /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll src\*.cs
+          if ($LASTEXITCODE -ne 0) { Write-Error "La compilacion fallo: no se publica."; exit 1 }
+
+      - name: Armar DualArrow.zip
+        if: steps.existe.outputs.si == 'false'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory DualArrow | Out-Null
+          Copy-Item -Recurse src, assets DualArrow\
+          Copy-Item instalar.bat, desinstalar.bat, LEEME.txt DualArrow\
+          Compress-Archive -Path DualArrow -DestinationPath DualArrow.zip
+
+      - name: Publicar el release
+        if: steps.existe.outputs.si == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          gh release create "v$v" DualArrow.zip --repo "${{ github.repository }}" --title "DualArrow $v" --notes "DualArrow $v. Las apps instaladas la ofrecen solas con el boton Actualizar."

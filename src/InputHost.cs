@@ -66,9 +66,10 @@ namespace DualArrow
         {
             try
             {
-                Invoke(new MethodInvoker(delegate
+                // BeginInvoke (no Invoke): si este hilo estuviera trabado, el panel igual se puede cerrar.
+                BeginInvoke(new MethodInvoker(delegate
                 {
-                    Engine.Shutdown();
+                    try { Engine.Shutdown(); } catch { }
                     timer.Stop();
                     Application.ExitThread();
                 }));
@@ -100,11 +101,34 @@ namespace DualArrow
             devices[1].dwFlags = Native.RIDEV_INPUTSINK | Native.RIDEV_DEVNOTIFY;
             devices[1].hwndTarget = Handle;
             RawInputOk = Native.RegisterRawInputDevices(devices, 2, (uint)Marshal.SizeOf(typeof(Native.RAWINPUTDEVICE)));
+            try { Native.WTSRegisterSessionNotification(Handle, 0); } catch { } // avisos de bloqueo/desbloqueo
+        }
+
+        private void SafeResume()
+        {
+            try
+            {
+                Engine.OnResume();
+            }
+            catch (Exception ex)
+            {
+                Engine.Fail(ex.Message);
+            }
         }
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == Native.WM_INPUT_DEVICE_CHANGE)
+            if (m.Msg == Native.WM_POWERBROADCAST)
+            {
+                int ev = m.WParam.ToInt32();
+                if (ev == Native.PBT_APMRESUMESUSPEND || ev == Native.PBT_APMRESUMEAUTOMATIC) SafeResume();
+            }
+            else if (m.Msg == Native.WM_WTSSESSION_CHANGE)
+            {
+                int ev = m.WParam.ToInt32();
+                if (ev == Native.WTS_SESSION_UNLOCK || ev == Native.WTS_CONSOLE_CONNECT) SafeResume();
+            }
+            else if (m.Msg == Native.WM_INPUT_DEVICE_CHANGE)
             {
                 Engine.DeviceChanged(m.WParam.ToInt32(), m.LParam);
             }

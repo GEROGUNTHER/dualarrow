@@ -292,6 +292,27 @@ namespace DualArrow
         [DllImport("user32.dll")]
         public static extern int GetSystemMetrics(int nIndex);
 
+        // ---- Volver de hibernar / suspender / bloquear ----
+        public const int WM_POWERBROADCAST = 0x0218;
+        public const int PBT_APMRESUMESUSPEND = 0x0007;
+        public const int PBT_APMRESUMEAUTOMATIC = 0x0012;
+        public const int WM_WTSSESSION_CHANGE = 0x02B1;
+        public const int WTS_SESSION_UNLOCK = 0x8;
+        public const int WTS_CONSOLE_CONNECT = 0x1;
+
+        [DllImport("wtsapi32.dll")]
+        public static extern bool WTSRegisterSessionNotification(IntPtr hWnd, int dwFlags);
+
+        // ---- Pausa automática en juegos (pantalla completa) ----
+        [DllImport("user32.dll")]
+        public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("shell32.dll")]
+        public static extern int SHQueryUserNotificationState(out int state);
+
         // ---- Barra de título oscura (Windows 11) ----
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
