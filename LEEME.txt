@@ -1,4 +1,4 @@
-﻿DualArrow 0.6.2 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
+﻿DualArrow 0.6.3 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
 =====================================================================================
 Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su color.
 
@@ -73,6 +73,12 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 - Si la app se traba, se reinicia sola y te avisa.
 
 
+NOVEDADES DE LA 0.6.3
+- Arreglado: después de que la pantalla se apagaba sola unos minutos, la flecha podía
+  quedar invisible. Ahora DualArrow se da cuenta cuando la pantalla vuelve a prenderse
+  y, si Windows esconde la flecha o la deja transparente, la hace aparecer de nuevo.
+
+
 NOVEDADES DE LA 0.6.2
 - Arreglado: si DualArrow estaba activo y lo volvías a abrir desde el Escritorio, aparecía
   el cartel "ya está abierto" y después el clic dejaba de andar. Ahora no aparece ningún
@@ -112,7 +118,7 @@ NOVEDADES DE LA 0.4
 - Actualizaciones automáticas desde GitHub.
 
 
-LIMITACIONES DE ESTA VERSIÓN (0.6.2)
+LIMITACIONES DE ESTA VERSIÓN (0.6.3)
 - Juegos tipo shooter u otros que leen el mouse directo: todos los mouse mueven la misma
   cámara. DualArrow sirve para lo que se maneja con el cursor de Windows.
 - Con "Colores fijos", todas las flechas tienen forma de flecha (no cambian a la "I" de texto
