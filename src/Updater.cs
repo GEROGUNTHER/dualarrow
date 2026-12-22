@@ -1,5 +1,5 @@
-﻿// DualArrow - actualizaciones automáticas desde GitHub.
-// Al abrir, pregunta a GitHub cuál es la última versión publicada (Releases).
+﻿// DualArrow - actualizaciones automáticas.
+// Al abrir, pregunta al sitio de la app (App.Site) cuál es la última versión publicada.
 // Si hay una más nueva, el panel muestra el botón "Actualizar"; al tocarlo, descarga
 // el instalador DualArrow-Setup.exe y lo ejecuta en silencio (la app se vuelve a abrir sola).
 // Si esa versión no trae instalador, usa el ZIP y su instalar.bat, como antes.
@@ -24,8 +24,6 @@ namespace DualArrow
 
     internal static class Updater
     {
-        public const string Owner = "GEROGUNTHER";
-        public const string Repo = "dualarrow";
         public const string AssetName = "DualArrow.zip";
         public const string SetupName = "DualArrow-Setup.exe";
 
@@ -34,17 +32,33 @@ namespace DualArrow
             get { return ParseVersion(App.Version) ?? new Version(0, 0); }
         }
 
-        // Revisa en segundo plano; si hay una versión más nueva, llama a onNewer (desde otro hilo).
-        public static void CheckAsync(Action<UpdateInfo> onNewer)
+        // Dirección que consulta la app para saber cuál es la última versión.
+        public static string CheckUrl
+        {
+            get { return App.Site + "/dualarrow/actualizacion.json"; }
+        }
+
+        // Revisa en segundo plano (los avisos llegan desde otro hilo):
+        // onNewer si hay una versión más nueva; si no, onNoUpdate(true) = está al día,
+        // onNoUpdate(false) = no se pudo consultar (sin internet, sitio caído...).
+        public static void CheckAsync(Action<UpdateInfo> onNewer, Action<bool> onNoUpdate)
         {
             Thread t = new Thread(delegate()
             {
+                UpdateInfo info = null;
+                bool reached = false;
                 try
                 {
-                    UpdateInfo info = GetLatest();
-                    if (info != null && info.Version > Current) onNewer(info);
+                    info = GetLatest();
+                    reached = info != null;
                 }
-                catch { } // sin internet o sin publicaciones: no mostramos nada
+                catch { }
+                try
+                {
+                    if (info != null && info.Version > Current) onNewer(info);
+                    else if (onNoUpdate != null) onNoUpdate(reached);
+                }
+                catch { }
             });
             t.IsBackground = true;
             t.Name = "DualArrow actualizaciones";
@@ -56,20 +70,19 @@ namespace DualArrow
             EnableTls12();
             using (WebClient web = NewClient())
             {
-                web.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                string json = web.DownloadString("https://api.github.com/repos/" + Owner + "/" + Repo + "/releases/latest");
+                web.Headers[HttpRequestHeader.Accept] = "application/json";
+                string json = web.DownloadString(CheckUrl);
 
-                Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                if (!tag.Success) return null;
-                Version version = ParseVersion(tag.Groups[1].Value);
+                string tag = JsonString(json, "tag");
+                Version version = ParseVersion(tag);
                 if (version == null) return null;
 
-                string zipUrl = AssetUrl(json, AssetName);
-                string setupUrl = AssetUrl(json, SetupName);
+                string zipUrl = OurUrl(JsonString(json, "zip"), AssetName);
+                string setupUrl = OurUrl(JsonString(json, "setup"), SetupName);
                 if (zipUrl == null && setupUrl == null) return null;
 
                 UpdateInfo info = new UpdateInfo();
-                info.Tag = tag.Groups[1].Value;
+                info.Tag = tag;
                 info.Version = version;
                 info.ZipUrl = zipUrl;
                 info.SetupUrl = setupUrl;
@@ -77,16 +90,21 @@ namespace DualArrow
             }
         }
 
-        // Enlace de descarga de un archivo del release, solo si es de NUESTRO repositorio.
-        private static string AssetUrl(string json, string name)
+        // Valor de texto de un campo del JSON (o null si no está o es null).
+        private static string JsonString(string json, string field)
         {
-            Match url = Regex.Match(json,
-                "\"browser_download_url\"\\s*:\\s*\"([^\"]*/" + Regex.Escape(name) + ")\"",
-                RegexOptions.IgnoreCase);
-            if (!url.Success) return null;
-            string value = url.Groups[1].Value;
-            string allowed = "https://github.com/" + Owner + "/" + Repo + "/releases/download/";
-            return value.StartsWith(allowed, StringComparison.OrdinalIgnoreCase) ? value : null;
+            Match m = Regex.Match(json, "\"" + Regex.Escape(field) + "\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value.Replace("\\/", "/") : null;
+        }
+
+        // Enlace de descarga, solo si es de NUESTRO sitio y del archivo esperado.
+        private static string OurUrl(string value, string name)
+        {
+            if (string.IsNullOrEmpty(value)) return null;
+            string allowed = App.Site + "/dualarrow/descargar/";
+            if (!value.StartsWith(allowed, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!value.EndsWith("/" + name, StringComparison.OrdinalIgnoreCase)) return null;
+            return value;
         }
 
         // Descarga, descomprime y ejecuta el instalador de la versión nueva.

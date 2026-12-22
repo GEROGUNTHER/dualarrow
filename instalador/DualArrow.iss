@@ -1,10 +1,14 @@
-; DualArrow - instalador directo (DualArrow-Setup.exe), armado por GitHub en cada versión.
+﻿; DualArrow - instalador directo (DualArrow-Setup.exe), armado por el publicador en cada versión.
 ; Instala solo para el usuario actual (no pide permisos de administrador), crea los accesos
 ; directos y registra el desinstalador en "Aplicaciones instaladas" de Windows.
-; La versión llega desde el publicador: ISCC /DMyAppVersion=0.6 DualArrow.iss
+; La versión y el sitio llegan desde el publicador:
+;   ISCC /DMyAppVersion=0.7 /DMyAppURL=https://dominio/dualarrow DualArrow.iss
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0"
+#endif
+#ifndef MyAppURL
+  #define MyAppURL ""
 #endif
 
 [Setup]
@@ -13,7 +17,7 @@ AppName=DualArrow
 AppVersion={#MyAppVersion}
 AppVerName=DualArrow {#MyAppVersion}
 AppPublisher=DualArrow
-AppPublisherURL=https://github.com/GEROGUNTHER/dualarrow
+AppPublisherURL={#MyAppURL}
 DefaultDirName={localappdata}\Programs\DualArrow
 DefaultGroupName=DualArrow
 DisableDirPage=yes

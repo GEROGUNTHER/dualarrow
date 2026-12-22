@@ -7,14 +7,14 @@ Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su colo
 
 ## Descargar e instalar
 
-**[⬇ Descargar DualArrow-Setup.exe](https://github.com/GEROGUNTHER/dualarrow/releases/latest/download/DualArrow-Setup.exe)** (siempre la última versión)
+**[⬇ Descargar DualArrow](https://DOMINIO-PENDIENTE/dualarrow)** (siempre la última versión)
 
 1. Doble clic en `DualArrow-Setup.exe`. Si Windows muestra "Windows protegió su PC": *Más información* → *Ejecutar de todas formas*.
 2. *Instalar*. Crea el acceso directo en el Escritorio y en el menú Inicio, y abre la app.
 
 No pide permisos de administrador. Las versiones siguientes se actualizan solas desde el panel de la app.
 
-Alternativa: descargar `DualArrow.zip` desde [Releases](../../releases/latest), extraerlo y ejecutar `instalar.bat`.
+Alternativa: descargar `DualArrow.zip` desde la misma página, extraerlo y ejecutar `instalar.bat`.
 
 ## Qué hace
 
