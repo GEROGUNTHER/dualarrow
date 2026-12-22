@@ -58,8 +58,14 @@ Name: "{userdesktop}\DualArrow"; Filename: "{app}\DualArrow.exe"; Tasks: escrito
 [Run]
 ; Instalación normal: casilla "Abrir DualArrow" al final
 Filename: "{app}\DualArrow.exe"; Description: "Abrir DualArrow"; Flags: nowait postinstall skipifsilent
-; Actualización automática (silenciosa): se vuelve a abrir sola
-Filename: "{app}\DualArrow.exe"; Flags: nowait; Check: WizardSilent
+; Actualización automática (silenciosa): se vuelve a abrir sola. AppHub Cloud instala con /NOABRIR=1
+Filename: "{app}\DualArrow.exe"; Flags: nowait; Check: AbrirSola
+
+[Code]
+function AbrirSola: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:NOABRIR|0}') <> '1');
+end;
 
 [UninstallRun]
 ; Devolver la flecha normal de Windows antes de borrar

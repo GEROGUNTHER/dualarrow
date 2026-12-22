@@ -11,7 +11,7 @@ namespace DualArrow
         public const string Name = "DualArrow";
         public const string Version = "0.7";
         // Sitio desde donde se descarga y se actualiza la app (sin barra al final).
-        public const string Site = "https://DOMINIO-PENDIENTE";
+        public const string Site = "https://apphub-remoto.apphubcloud.workers.dev";
     }
 
     internal static class Program

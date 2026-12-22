@@ -4,17 +4,13 @@ Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su colo
 
 
 INSTALAR (una sola vez)
-1. Descargá el instalador desde la página de DualArrow (siempre la última versión):
-   https://DOMINIO-PENDIENTE/dualarrow
-2. Doble clic en DualArrow-Setup.exe.
+1. Descargá e instalá AppHub Cloud, el programa donde están todas nuestras apps:
+   https://apphub-remoto.apphubcloud.workers.dev
    Si aparece "Windows protegió su PC": "Más información" > "Ejecutar de todas formas".
-3. "Siguiente" / "Instalar". Crea el acceso directo en el Escritorio y en el menú Inicio,
-   y al final abre la app. No pide permisos de administrador.
+2. Abrí AppHub Cloud y tocá DualArrow. Se descarga y se instala solo, sin permisos de
+   administrador. Cuando termina, tocalo de nuevo para abrirlo.
 
 Para compartir DualArrow con otra persona, mandale ese mismo enlace.
-
-Alternativa (sin instalador): descargar DualArrow.zip desde la misma página,
-extraerlo y hacer doble clic en "instalar.bat".
 
 
 ACTUALIZAR
@@ -74,7 +70,8 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 
 
 NOVEDADES DE LA 0.7
-- Descargas y actualizaciones desde el sitio de DualArrow.
+- DualArrow ahora está dentro de AppHub Cloud: se instala, se abre y se actualiza desde ahí.
+  El botón Actualizar del panel sigue funcionando igual.
 - Arriba del panel se ve siempre el estado de las actualizaciones: "Estás al día",
   la versión nueva disponible, o si no se pudo consultar (tocándolo, busca de nuevo).
 
