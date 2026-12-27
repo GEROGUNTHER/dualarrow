@@ -78,6 +78,23 @@ jobs:
           if (Test-Path "$([Environment]::GetFolderPath('Desktop'))\DualArrow.lnk") { throw "Dejo un icono en el Escritorio" }
           Write-Host "Instalacion silenciosa: bien."
 
+      - name: Abrirla y sacarle una foto al panel
+        if: steps.existe.outputs.si == 'false'
+        shell: pwsh
+        env:
+          APPHUB_SIN_USO: "1" # esta copia no suma al registro de uso
+        run: |
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\DualArrow\DualArrow.exe" -PassThru
+          Start-Sleep 6
+          if ($p.HasExited) { throw "Se cerro sola" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [Windows.Forms.SystemInformation]::VirtualScreen
+          $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [Drawing.Point]::Empty, $r.Size)
+          $b.Save("$PWD\panel.png")
+          Write-Host "CAPTURA panel $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\panel.png")))"
+          $p | Stop-Process -Force
+
       - name: Armar DualArrow.zip
         if: steps.existe.outputs.si == 'false' && github.event_name != 'pull_request'
         shell: pwsh

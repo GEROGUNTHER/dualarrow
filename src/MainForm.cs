@@ -272,6 +272,11 @@ namespace DualArrow
             resetButton.Margin = new Padding(0, Px(6), 0, 0);
             resetButton.Click += delegate { OnInput(delegate { host.Engine.ResetAssignments(); }); };
             rightCard.Content.Controls.Add(resetButton);
+            ToggleRow usageToggle = new ToggleRow("Contar que uso DualArrow",
+                "Un aviso por día, sin ningún dato tuyo", Usage.Enabled, s, innerW);
+            usageToggle.Margin = new Padding(0, Px(10), 0, Px(2));
+            usageToggle.CheckedChanged += delegate { Usage.Enabled = usageToggle.Checked; };
+            rightCard.Content.Controls.Add(usageToggle);
             columns.Controls.Add(rightCard);
             root.Controls.Add(columns);
 
@@ -761,6 +766,7 @@ namespace DualArrow
         {
             if (closing || checkingUpdates) return;
             checkingUpdates = true;
+            Usage.ReportAsync();
             Updater.CheckAsync(
                 delegate(UpdateInfo info)
                 {

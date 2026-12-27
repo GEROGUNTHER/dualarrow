@@ -157,7 +157,7 @@ namespace DualArrow
             }
         }
 
-        private static WebClient NewClient()
+        internal static WebClient NewClient()
         {
             WebClient web = new WebClient();
             web.Encoding = Encoding.UTF8;
@@ -165,7 +165,7 @@ namespace DualArrow
             return web;
         }
 
-        private static void EnableTls12()
+        internal static void EnableTls12()
         {
             try
             {
