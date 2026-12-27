@@ -1,6 +1,6 @@
 ﻿// DualArrow - registro de uso: una vez por día avisa que la app se usó.
 // Manda la versión y la fecha del aviso anterior; nada de la persona, de la computadora ni de sus mouse.
-// Se apaga desde el panel. Se guarda en %APPDATA%\DualArrow\uso.txt
+// Se guarda en %APPDATA%\DualArrow\uso.txt
 using System;
 using System.Globalization;
 using System.IO;
@@ -12,7 +12,7 @@ namespace DualArrow
 {
     internal static class Usage
     {
-        // Fecha del último aviso, con "no" adelante si la persona lo apagó.
+        // Fecha del último aviso, con "no" adelante si la persona lo apagó en la 0.8, que tenía esa opción: se le respeta.
         private static string FilePath
         {
             get
@@ -42,10 +42,9 @@ namespace DualArrow
             get { return Regex.Match(Read(), "[0-9]{4}-[0-9]{2}-[0-9]{2}").Value; }
         }
 
-        public static bool Enabled
+        private static bool Enabled
         {
             get { return !Read().StartsWith("no", StringComparison.Ordinal); }
-            set { Write(value, LastDay); }
         }
 
         public static void ReportAsync()
