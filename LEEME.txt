@@ -1,4 +1,4 @@
-﻿DualArrow 0.7 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
+﻿DualArrow 0.8 — hasta 4 usuarios con su propio cursor en una misma PC con Windows 11
 =====================================================================================
 Para jugar o trabajar en equipo: cada persona con su mouse, su teclado y su color.
 
@@ -16,7 +16,7 @@ Para compartir DualArrow con otra persona, mandale ese mismo enlace.
 ACTUALIZAR
 Desde la 0.4, cuando hay una versión nueva aparece arriba del panel el botón
 "Nueva versión ... disponible — tocá para actualizar". Lo tocás, confirmás, y la app
-se descarga, se instala y se vuelve a abrir sola. Hace falta internet solo para eso.
+se descarga, se instala y se vuelve a abrir sola. DualArrow funciona igual sin internet.
 
 
 USARLO
@@ -67,6 +67,12 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 - Si Windows le quita a DualArrow el control del mouse (puede pasar con la PC muy ocupada),
   la app lo detecta y lo recupera sola en menos de un segundo.
 - Si la app se traba, se reinicia sola y te avisa.
+
+
+NOVEDADES DE LA 0.8
+- Una vez por día, si hay internet, DualArrow avisa que se usó y qué versión es, para saber
+  cuánta gente lo usa. No manda ningún dato tuyo ni de tu computadora. Se apaga en el panel,
+  en "Contar que uso DualArrow".
 
 
 NOVEDADES DE LA 0.7
@@ -121,7 +127,7 @@ NOVEDADES DE LA 0.4
 - Actualizaciones automáticas.
 
 
-LIMITACIONES DE ESTA VERSIÓN (0.7)
+LIMITACIONES DE ESTA VERSIÓN (0.8)
 - Juegos tipo shooter u otros que leen el mouse directo: todos los mouse mueven la misma
   cámara. DualArrow sirve para lo que se maneja con el cursor de Windows.
 - Con "Colores fijos", todas las flechas tienen forma de flecha (no cambian a la "I" de texto
