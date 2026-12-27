@@ -272,11 +272,14 @@ namespace DualArrow
             resetButton.Margin = new Padding(0, Px(6), 0, 0);
             resetButton.Click += delegate { OnInput(delegate { host.Engine.ResetAssignments(); }); };
             rightCard.Content.Controls.Add(resetButton);
-            ToggleRow usageToggle = new ToggleRow("Contar que uso DualArrow",
-                "Un aviso por día, sin ningún dato tuyo", Usage.Enabled, s, innerW);
-            usageToggle.Margin = new Padding(0, Px(10), 0, Px(2));
-            usageToggle.CheckedChanged += delegate { Usage.Enabled = usageToggle.Checked; };
-            rightCard.Content.Controls.Add(usageToggle);
+            Label usageNote = new Label();
+            usageNote.AutoSize = true;
+            usageNote.MaximumSize = new Size(innerW, 0);
+            usageNote.Margin = new Padding(0, Px(10), 0, Px(2));
+            usageNote.ForeColor = Theme.TextMuted;
+            usageNote.Font = new Font("Segoe UI", 9f);
+            usageNote.Text = "Una vez por día, con internet, DualArrow avisa que se usó y qué versión es. No manda ningún dato tuyo.";
+            rightCard.Content.Controls.Add(usageNote);
             columns.Controls.Add(rightCard);
             root.Controls.Add(columns);
 

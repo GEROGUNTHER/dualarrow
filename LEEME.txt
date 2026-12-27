@@ -69,10 +69,14 @@ SEGURIDAD (para que nunca te quedes sin mouse)
 - Si la app se traba, se reinicia sola y te avisa.
 
 
+NOVEDADES DE LA 0.9
+- El aviso diario de uso ya no tiene una opción para apagarlo. Si lo apagaste en la 0.8, sigue
+  apagado. No manda ningún dato tuyo ni de tu computadora.
+
+
 NOVEDADES DE LA 0.8
 - Una vez por día, si hay internet, DualArrow avisa que se usó y qué versión es, para saber
-  cuánta gente lo usa. No manda ningún dato tuyo ni de tu computadora. Se apaga en el panel,
-  en "Contar que uso DualArrow".
+  cuánta gente lo usa. No manda ningún dato tuyo ni de tu computadora.
 
 
 NOVEDADES DE LA 0.7
